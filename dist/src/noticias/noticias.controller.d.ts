@@ -1,0 +1,143 @@
+import { NoticiasService } from './noticias.service';
+import { CreateNoticiaDto, UpdateNoticiaDto } from './dto/noticia.dto';
+export declare class NoticiasController {
+    private readonly noticiasService;
+    constructor(noticiasService: NoticiasService);
+    findAll(page: number, limit: number, search?: string, autor?: string, publicada?: boolean, destaque?: boolean, tags?: string, data_inicio?: string, data_fim?: string): Promise<{
+        noticias: {
+            id: string;
+            titulo: string;
+            resumo: string | null;
+            conteudo: string;
+            slug: string;
+            destaque: boolean;
+            publicada: boolean;
+            imagem: string | null;
+            galeria: import("@prisma/client/runtime/library").JsonValue | null;
+            autor: string;
+            tags: string | null;
+            visualizacoes: number;
+            data_publicacao: Date | null;
+            created_at: Date;
+            updated_at: Date;
+        }[];
+        total: number;
+        page: number;
+        totalPages: number;
+    }>;
+    getStats(): Promise<{
+        total: number;
+        publicadas: number;
+        rascunhos: number;
+        destaques: number;
+        totalVisualizacoes: number;
+    }>;
+    findBySlug(slug: string): Promise<{
+        id: string;
+        titulo: string;
+        resumo: string | null;
+        conteudo: string;
+        slug: string;
+        destaque: boolean;
+        publicada: boolean;
+        imagem: string | null;
+        galeria: import("@prisma/client/runtime/library").JsonValue | null;
+        autor: string;
+        tags: string | null;
+        visualizacoes: number;
+        data_publicacao: Date | null;
+        created_at: Date;
+        updated_at: Date;
+    }>;
+    findOne(id: string): Promise<{
+        id: string;
+        titulo: string;
+        resumo: string | null;
+        conteudo: string;
+        slug: string;
+        destaque: boolean;
+        publicada: boolean;
+        imagem: string | null;
+        galeria: import("@prisma/client/runtime/library").JsonValue | null;
+        autor: string;
+        tags: string | null;
+        visualizacoes: number;
+        data_publicacao: Date | null;
+        created_at: Date;
+        updated_at: Date;
+    }>;
+    create(createNoticiaDto: CreateNoticiaDto): Promise<{
+        id: string;
+        titulo: string;
+        resumo: string | null;
+        conteudo: string;
+        slug: string;
+        destaque: boolean;
+        publicada: boolean;
+        imagem: string | null;
+        galeria: import("@prisma/client/runtime/library").JsonValue | null;
+        autor: string;
+        tags: string | null;
+        visualizacoes: number;
+        data_publicacao: Date | null;
+        created_at: Date;
+        updated_at: Date;
+    }>;
+    generateSlug(titulo: string): Promise<{
+        slug: string;
+    }>;
+    update(id: string, updateNoticiaDto: UpdateNoticiaDto): Promise<{
+        id: string;
+        titulo: string;
+        resumo: string | null;
+        conteudo: string;
+        slug: string;
+        destaque: boolean;
+        publicada: boolean;
+        imagem: string | null;
+        galeria: import("@prisma/client/runtime/library").JsonValue | null;
+        autor: string;
+        tags: string | null;
+        visualizacoes: number;
+        data_publicacao: Date | null;
+        created_at: Date;
+        updated_at: Date;
+    }>;
+    togglePublished(id: string): Promise<{
+        id: string;
+        titulo: string;
+        resumo: string | null;
+        conteudo: string;
+        slug: string;
+        destaque: boolean;
+        publicada: boolean;
+        imagem: string | null;
+        galeria: import("@prisma/client/runtime/library").JsonValue | null;
+        autor: string;
+        tags: string | null;
+        visualizacoes: number;
+        data_publicacao: Date | null;
+        created_at: Date;
+        updated_at: Date;
+    }>;
+    toggleDestaque(id: string): Promise<{
+        id: string;
+        titulo: string;
+        resumo: string | null;
+        conteudo: string;
+        slug: string;
+        destaque: boolean;
+        publicada: boolean;
+        imagem: string | null;
+        galeria: import("@prisma/client/runtime/library").JsonValue | null;
+        autor: string;
+        tags: string | null;
+        visualizacoes: number;
+        data_publicacao: Date | null;
+        created_at: Date;
+        updated_at: Date;
+    }>;
+    remove(id: string): Promise<{
+        message: string;
+    }>;
+}

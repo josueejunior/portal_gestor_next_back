@@ -1,0 +1,476 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// =======================
+// BANCO CENTRAL (MASTER_DB) 
+// =======================
+// Gerencia apenas os clientes/tenants
+
+model Tenant {
+  id               String   @id @default(cuid())
+  nome             String
+  slug             String   @unique // usado para subdominio
+  dominio          String?  // dominio personalizado opcional
+  status           TenantStatus @default(ATIVO)
+  
+  // Configurações do banco do cliente
+  database_name    String   @unique
+  database_host    String   @default("localhost")
+  database_port    Int      @default(3306)
+  database_user    String
+  database_password String
+  
+  // Configurações gerais
+  config_json      Json?    // configurações personalizadas
+  plano            String   @default("basico")
+  
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+  
+  @@map("tenants")
+}
+
+enum TenantStatus {
+  ATIVO
+  INATIVO
+  SUSPENSO
+  MANUTENCAO
+}
+
+// Usuário master - apenas para admin central
+model AdminMaster {
+  id       String @id @default(cuid())
+  email    String @unique
+  nome     String
+  password String
+  ativo    Boolean @default(true)
+  
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  
+  @@map("admin_masters")
+}
+
+// =======================
+// ESQUEMA PARA CADA CLIENTE (TENANT_DB)
+// =======================
+// Este esquema será replicado em cada banco de cliente
+
+model Usuario {
+  id         String      @id @default(cuid())
+  email      String      @unique
+  nome       String
+  password   String
+  tipo       TipoUsuario
+  ativo      Boolean     @default(true)
+  
+  // Dados específicos por tipo
+  setor_id   String?     // para usuários de setor
+  vereador_id String?    // para vereadores
+  
+  // Relacionamentos
+  setor      Setor?      @relation(fields: [setor_id], references: [id])
+  vereador   Vereador?   @relation(fields: [vereador_id], references: [id])
+  permissoes_usuario PermissaoUsuario[]
+  
+  // Auditoria
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  last_login DateTime?
+  
+  @@map("usuarios")
+}
+
+// =======================
+// SISTEMA DE MÓDULOS E PERMISSÕES
+// =======================
+
+model Modulo {
+  id          String    @id @default(cuid())
+  nome        String    // Ex: "Usuários", "Legislativo", "Transparência"
+  slug        String    @unique // Ex: "usuarios", "legislativo", "transparencia"
+  descricao   String?
+  icone       String?   // Nome do ícone Lucide
+  cor         String?   // Cor do módulo (hex)
+  ordem       Int       @default(0) // Para ordenação
+  ativo       Boolean   @default(true)
+  
+  // Relacionamentos
+  submenu     SubModulo[]
+  permissoes  PermissaoUsuario[]
+  
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  
+  @@map("modulos")
+}
+
+model SubModulo {
+  id          String    @id @default(cuid())
+  modulo_id   String
+  nome        String    // Ex: "Listar Usuários", "Criar Sessão"
+  slug        String    // Ex: "usuarios.listar", "sessoes.criar"
+  descricao   String?
+  rota        String?   // Ex: "/usuarios", "/sessoes/nova"
+  icone       String?
+  ordem       Int       @default(0)
+  ativo       Boolean   @default(true)
+  
+  // Relacionamentos
+  modulo      Modulo    @relation(fields: [modulo_id], references: [id], onDelete: Cascade)
+  permissoes  PermissaoUsuario[]
+  
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  
+  @@unique([modulo_id, slug])
+  @@map("sub_modulos")
+}
+
+model PermissaoUsuario {
+  id           String     @id @default(cuid())
+  usuario_id   String
+  modulo_id    String?    // Permissão para módulo inteiro
+  sub_modulo_id String?   // Permissão para sub-módulo específico
+  pode_ler     Boolean    @default(true)
+  pode_criar   Boolean    @default(false)
+  pode_editar  Boolean    @default(false)
+  pode_excluir Boolean    @default(false)
+  ativo        Boolean    @default(true)
+  
+  // Relacionamentos
+  usuario      Usuario    @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+  modulo       Modulo?    @relation(fields: [modulo_id], references: [id], onDelete: Cascade)
+  sub_modulo   SubModulo? @relation(fields: [sub_modulo_id], references: [id], onDelete: Cascade)
+  
+  created_at   DateTime   @default(now())
+  updated_at   DateTime   @updatedAt
+  
+  @@unique([usuario_id, modulo_id])
+  @@unique([usuario_id, sub_modulo_id])
+  @@map("permissoes_usuario")
+}
+
+enum TipoUsuario {
+  ADMIN_CLIENTE    // Administrador da câmara
+  SETOR           // Usuário de setor (RH, Compras, etc)
+  VEREADOR        // Vereador
+  CIDADAO         // Portal público (se necessário login)
+}
+
+model Setor {
+  id          String    @id @default(cuid())
+  nome        String
+  descricao   String?
+  ativo       Boolean   @default(true)
+  
+  // Permissões do setor
+  permissoes  Json      // array de permissões
+  
+  // Relacionamentos
+  usuarios    Usuario[]
+  
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  
+  @@map("setores")
+}
+
+model Vereador {
+  id              String     @id @default(cuid())
+  nome            String
+  nome_urna       String?
+  partido         String?
+  foto            String?
+  biografia       String?    @db.Text
+  ativo           Boolean    @default(true)
+  
+  // Contatos
+  email           String?
+  telefone        String?
+  gabinete        String?
+  
+  // Relacionamentos
+  usuarios        Usuario[]
+  proposicoes     Proposicao[]
+  presencas       PresencaVereador[]
+  
+  created_at      DateTime   @default(now())
+  updated_at      DateTime   @updatedAt
+  
+  @@map("vereadores")
+}
+
+// =======================
+// SISTEMA LEGISLATIVO
+// =======================
+
+model Proposicao {
+  id              String           @id @default(cuid())
+  numero          String
+  ano             Int
+  tipo            TipoProposicao
+  ementa          String           @db.Text
+  justificativa   String?          @db.Text
+  status          StatusProposicao @default(TRAMITANDO)
+  
+  // Autor
+  vereador_id     String
+  vereador        Vereador         @relation(fields: [vereador_id], references: [id])
+  
+  // Tramitação
+  data_criacao    DateTime         @default(now())
+  data_votacao    DateTime?
+  resultado       ResultadoVotacao?
+  
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
+  
+  @@map("proposicoes")
+}
+
+enum TipoProposicao {
+  PROJETO_LEI
+  INDICACAO
+  REQUERIMENTO
+  MOCAO
+  DECRETO_LEGISLATIVO
+}
+
+enum StatusProposicao {
+  TRAMITANDO
+  APROVADO
+  REJEITADO
+  RETIRADO
+  ARQUIVADO
+}
+
+enum ResultadoVotacao {
+  APROVADO
+  REJEITADO
+  EMPATADO
+}
+
+model SessaoLegislativa {
+  id              String             @id @default(cuid())
+  numero          Int
+  tipo            TipoSessao
+  data_hora       DateTime
+  local           String             @default("Plenário da Câmara")
+  status          StatusSessao       @default(AGENDADA)
+  
+  // Dados da sessão
+  pauta           String?            @db.Text
+  ata             String?            @db.Text
+  video_url       String?
+  audio_url       String?
+  
+  // Relacionamentos
+  presencas       PresencaVereador[]
+  
+  created_at      DateTime           @default(now())
+  updated_at      DateTime           @updatedAt
+  
+  @@map("sessoes_legislativas")
+}
+
+enum TipoSessao {
+  ORDINARIA
+  EXTRAORDINARIA
+  SOLENE
+  PUBLICA
+}
+
+enum StatusSessao {
+  AGENDADA
+  EM_ANDAMENTO
+  FINALIZADA
+  CANCELADA
+  ADIADA
+}
+
+model PresencaVereador {
+  id         String            @id @default(cuid())
+  sessao_id  String
+  vereador_id String
+  presente   Boolean           @default(false)
+  justificativa String?
+  
+  sessao     SessaoLegislativa @relation(fields: [sessao_id], references: [id])
+  vereador   Vereador          @relation(fields: [vereador_id], references: [id])
+  
+  @@unique([sessao_id, vereador_id])
+  @@map("presencas_vereadores")
+}
+
+// =======================
+// PORTAL DE TRANSPARÊNCIA
+// =======================
+
+model Noticia {
+  id          String        @id @default(cuid())
+  titulo      String
+  resumo      String?       @db.Text
+  conteudo    String        @db.Text
+  slug        String        @unique
+  destaque    Boolean       @default(false)
+  publicada   Boolean       @default(false)
+  
+  // Mídia
+  imagem      String?
+  galeria     Json?         // array de imagens
+  
+  // Metadados
+  autor       String
+  tags        String?       // separadas por vírgula
+  visualizacoes Int         @default(0)
+  
+  // Datas
+  data_publicacao DateTime?
+  created_at   DateTime     @default(now())
+  updated_at   DateTime     @updatedAt
+  
+  @@map("noticias")
+}
+
+model Licitacao {
+  id              String          @id @default(cuid())
+  numero          String
+  ano             Int
+  modalidade      ModalidadeLicitacao
+  objeto          String          @db.Text
+  valor_estimado  Decimal?        @db.Decimal(15,2)
+  status          StatusLicitacao
+  
+  // Datas importantes
+  data_abertura   DateTime?
+  data_entrega    DateTime?
+  
+  // Documentos
+  edital_url      String?
+  resultado_url   String?
+  
+  // Vencedor
+  empresa_vencedora String?
+  valor_vencedor    Decimal? @db.Decimal(15,2)
+  
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+  
+  @@map("licitacoes")
+}
+
+enum ModalidadeLicitacao {
+  CONVITE
+  TOMADA_PRECOS
+  CONCORRENCIA
+  PREGAO
+  DISPENSA
+  INEXIGIBILIDADE
+}
+
+enum StatusLicitacao {
+  PUBLICADO
+  EM_ANDAMENTO
+  FINALIZADO
+  CANCELADO
+  DESERTO
+  FRACASSADO
+}
+
+model Documento {
+  id          String     @id @default(cuid())
+  titulo      String
+  descricao   String?    @db.Text
+  categoria   CategoriaDocumento
+  arquivo_url String
+  publico     Boolean    @default(true)
+  
+  // Metadados
+  tamanho     BigInt?    // em bytes
+  tipo_arquivo String?   // pdf, doc, etc
+  autor       String?
+  
+  created_at  DateTime   @default(now())
+  updated_at  DateTime   @updatedAt
+  
+  @@map("documentos")
+}
+
+enum CategoriaDocumento {
+  LEI
+  DECRETO
+  PORTARIA
+  RESOLUCAO
+  ATA
+  REGIMENTO
+  ORGANOGRAMA
+  OUTROS
+}
+
+// =======================
+// ATENDIMENTO AO CIDADÃO
+// =======================
+
+model AtendimentoCidadao {
+  id            String            @id @default(cuid())
+  protocolo     String            @unique
+  nome_cidadao  String
+  email_cidadao String
+  telefone      String?
+  assunto       String
+  mensagem      String            @db.Text
+  categoria     CategoriaAtendimento
+  status        StatusAtendimento @default(ABERTO)
+  
+  // Resposta
+  resposta      String?           @db.Text
+  respondido_por String?
+  data_resposta DateTime?
+  
+  created_at    DateTime          @default(now())
+  updated_at    DateTime          @updatedAt
+  
+  @@map("atendimentos_cidadao")
+}
+
+enum CategoriaAtendimento {
+  INFORMACAO
+  RECLAMACAO
+  SUGESTAO
+  DENUNCIA
+  SOLICITACAO
+  ELOGIO
+}
+
+enum StatusAtendimento {
+  ABERTO
+  EM_ANDAMENTO
+  RESPONDIDO
+  FECHADO
+}
+
+// =======================
+// CONFIGURAÇÕES DO CLIENTE
+// =======================
+
+model ConfiguracaoSistema {
+  id          String   @id @default(cuid())
+  chave       String   @unique
+  valor       String   @db.Text
+  tipo        String   @default("string") // string, number, boolean, json
+  descricao   String?
+  
+  updated_at  DateTime @updatedAt
+  
+  @@map("configuracoes_sistema")
+}
